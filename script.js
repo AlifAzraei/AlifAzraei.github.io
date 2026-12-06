@@ -102,24 +102,39 @@ const openCvRequest = document.querySelector("#openCvRequest");
 const closeCvRequest = document.querySelector("#closeCvRequest");
 const cancelCvRequest = document.querySelector("#cancelCvRequest");
 const cvForm = document.querySelector("#cvRequestForm");
-const cvFrame = document.querySelector("#cvRequestFrame");
 const cvStatus = document.querySelector("#cvFormStatus");
 const cvSubmit = document.querySelector("#submitCvRequest");
-
 
 // Public reCAPTCHA Site Key
 const RECAPTCHA_SITE_KEY = "6Lfe2UAuAAAAABBc0WBDaXOwyJ1MaERGpyd3E48-";
 
 let cvRecaptchaWidgetId = null;
 let recaptchaApiReady = false;
+let cvSubmitting = false;
+
+const SUBMIT_LABEL = 'Send Request <span>→</span>';
 
 
 function setCvStatus(message, state = "") {
   if (!cvStatus) return;
-
   cvStatus.textContent = message;
-  cvStatus.className =
-    "cv-form-status" + (state ? " " + state : "");
+  cvStatus.className = "cv-form-status" + (state ? " " + state : "");
+}
+
+function resetCvRecaptcha() {
+  if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
+    window.grecaptcha.reset(cvRecaptchaWidgetId);
+  }
+}
+
+function setCvBusy(busy) {
+  cvSubmitting = busy;
+  cvSubmit.disabled = busy;
+  if (busy) {
+    cvSubmit.textContent = "Sending...";
+  } else {
+    cvSubmit.innerHTML = SUBMIT_LABEL;
+  }
 }
 
 
@@ -128,22 +143,22 @@ function setCvStatus(message, state = "") {
 function renderCvRecaptcha() {
   const container = document.querySelector("#cvRecaptcha");
 
-  if (
-    !recaptchaApiReady ||
-    !window.grecaptcha ||
-    !container ||
-    cvRecaptchaWidgetId !== null
-  ) {
+  if (!recaptchaApiReady || !window.grecaptcha || !container || cvRecaptchaWidgetId !== null) {
     return;
   }
 
   cvRecaptchaWidgetId = window.grecaptcha.render(container, {
     sitekey: RECAPTCHA_SITE_KEY,
     theme: "light",
-    size: "normal"
+    size: "normal",
+    "expired-callback": () => {
+      setCvStatus("CAPTCHA expired. Please tick the checkbox again.");
+    },
+    "error-callback": () => {
+      setCvStatus("CAPTCHA error. Please check your connection and try again.");
+    }
   });
 }
-
 
 // Google reCAPTCHA API callback
 window.onRecaptchaLoadCallback = function () {
@@ -154,201 +169,114 @@ window.onRecaptchaLoadCallback = function () {
   }
 };
 
-
 // Load Google's reCAPTCHA API
 const recaptchaScript = document.createElement("script");
-
 recaptchaScript.src =
-  "https://www.google.com/recaptcha/api.js" +
-  "?onload=onRecaptchaLoadCallback&render=explicit";
-
+  "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoadCallback&render=explicit";
 recaptchaScript.async = true;
 recaptchaScript.defer = true;
-
 document.head.appendChild(recaptchaScript);
 
 
 // ==================== CV FORM EVENTS ====================
 
-if (cvDialog && openCvRequest && cvForm && cvFrame) {
+if (cvDialog && openCvRequest && cvForm && cvSubmit) {
 
-  // Open CV request dialog
   openCvRequest.addEventListener("click", () => {
     setCvStatus("");
-
     cvDialog.showModal();
-
     requestAnimationFrame(renderCvRecaptcha);
   });
 
-
-  // Close dialog
-  const closeCvDialog = () => {
-    cvDialog.close();
-  };
+  const closeCvDialog = () => cvDialog.close();
 
   cvDialog.addEventListener("close", () => {
-
-    if (
-      window.grecaptcha &&
-      cvRecaptchaWidgetId !== null
-    ) {
-      window.grecaptcha.reset(cvRecaptchaWidgetId);
-    }
-
+    resetCvRecaptcha();
     setCvStatus("");
   });
 
   closeCvRequest?.addEventListener("click", closeCvDialog);
   cancelCvRequest?.addEventListener("click", closeCvDialog);
 
-
-  // Close dialog when clicking outside
   cvDialog.addEventListener("click", (event) => {
-    if (event.target === cvDialog) {
-      closeCvDialog();
-    }
+    if (event.target === cvDialog) closeCvDialog();
   });
 
 
-  // ==================== FORM SUBMISSION ====================
+  // ==================== FORM SUBMISSION (fetch) ====================
 
-  cvForm.addEventListener("submit", (event) => {
+  cvForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (cvSubmitting) return;
 
     const token =
       window.grecaptcha && cvRecaptchaWidgetId !== null
         ? window.grecaptcha.getResponse(cvRecaptchaWidgetId)
         : "";
 
-
-    // Diagnostic only: never expose CAPTCHA token
-    console.info(
-      "[CV request] reCAPTCHA widget:",
-      cvRecaptchaWidgetId,
-      "API ready:",
-      recaptchaApiReady,
-      "token present:",
-      Boolean(token),
-      "token length:",
-      token.length
-    );
-
-
-    // Stop submission if CAPTCHA is not completed
     if (!token) {
-      event.preventDefault();
-
-      setCvStatus(
-        "Google has not supplied a valid CAPTCHA token. Please tick the checkbox again."
-      );
-
-      cvSubmit.disabled = false;
-      cvSubmit.innerHTML = 'Send Request <span>→</span>';
-
+      setCvStatus("Please tick the CAPTCHA checkbox before sending.");
       return;
     }
 
+    setCvBusy(true);
+    setCvStatus("Submitting your request. Please wait...", "is-pending");
 
-    // Update button and status
-    cvSubmit.disabled = true;
-    cvSubmit.textContent = "Sending...";
+    // Build form-encoded body (a "simple request", so no CORS preflight)
+    const body = new URLSearchParams();
+    new FormData(cvForm).forEach((value, key) => {
+      if (typeof value === "string") body.append(key, value);
+    });
+    body.set("g-recaptcha-response", token);
 
-    setCvStatus(
-      "Submitting your request. Please wait...",
-      "is-pending"
-    );
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
 
-  });
+    try {
+      const response = await fetch(cvForm.action, {
+        method: "POST",
+        body,
+        redirect: "follow",
+        signal: controller.signal
+      });
 
+      const text = await response.text();
+      let data;
 
-  // ==================== RECEIVE APPS SCRIPT RESPONSE ====================
-
-  window.addEventListener("message", (event) => {
-
-    // Accept messages only from the form's target iframe
-    if (event.source !== cvFrame.contentWindow) {
-      return;
-    }
-
-
-    let data = event.data;
-
-
-    // IMPORTANT:
-    // Code.gs currently sends JSON.stringify(result).
-    // Therefore event.data arrives as a STRING.
-    // Convert it into a JavaScript object before checking data.type.
-
-    if (typeof data === "string") {
       try {
-        data = JSON.parse(data);
+        data = JSON.parse(text);
+      } catch (parseError) {
+        console.error("[CV request] Non-JSON response:", text.slice(0, 300));
+        throw new Error("Unexpected response from server.");
+      }
 
-      } catch (error) {
-        console.error(
-          "[CV request] Unable to parse Apps Script response:",
-          error
+      console.info("[CV request] Response:", data.ok ? "Success" : "Failed", data.message);
+
+      if (data.ok) {
+        setCvStatus(data.message || "Your CV request was successful.", "is-success");
+        cvForm.reset();
+      } else {
+        setCvStatus(
+          data.message || "We couldn't process your request. Please try again.",
+          "is-error"
         );
-
-        return;
       }
-    }
 
-
-    // Validate response structure
-    if (
-      !data ||
-      typeof data !== "object" ||
-      data.type !== "CV_REQUEST_RESULT"
-    ) {
-      return;
-    }
-
-
-    console.info(
-      "[CV request] Response received:",
-      data.ok ? "Success" : "Failed"
-    );
-
-
-    // Re-enable submit button
-    cvSubmit.disabled = false;
-    cvSubmit.innerHTML = 'Send Request <span>→</span>';
-
-
-    // Handle successful request
-    if (data.ok) {
+    } catch (error) {
+      console.error("[CV request] Failed:", error);
 
       setCvStatus(
-        data.message || "Your CV request was successful.",
-        "is-success"
+        error.name === "AbortError"
+          ? "The server took too long to respond. Please try again."
+          : "Could not reach the server. Please try again.",
+        "is-error"
       );
 
-      cvForm.reset();
-
-      if (
-        window.grecaptcha &&
-        cvRecaptchaWidgetId !== null
-      ) {
-        window.grecaptcha.reset(cvRecaptchaWidgetId);
-      }
-
-    } else {
-
-      // Handle unsuccessful request
-      setCvStatus(
-        data.message ||
-        "We couldn't process your request. Please try again."
-      );
-
-      if (
-        window.grecaptcha &&
-        cvRecaptchaWidgetId !== null
-      ) {
-        window.grecaptcha.reset(cvRecaptchaWidgetId);
-      }
-
+    } finally {
+      clearTimeout(timer);
+      setCvBusy(false);
+      resetCvRecaptcha();   // token hanya sekali guna, sentiasa reset
     }
-
   });
-
 }
