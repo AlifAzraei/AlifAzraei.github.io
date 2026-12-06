@@ -260,3 +260,7 @@ a { color: inherit; text-decoration: none; }
   .cv-form-actions { flex-direction: column-reverse; }
   .cv-form-actions button { width: 100%; }
 }
+
+
+.cv-recaptcha-wrap { margin: 10px 0 4px; overflow-x: auto; }
+@media (max-width: 380px) { .cv-recaptcha-wrap { transform: scale(.88); transform-origin: left center; } }
