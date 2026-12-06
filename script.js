@@ -132,14 +132,20 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
 
     // Give the browser a frame to display the dialog before rendering CAPTCHA.
     requestAnimationFrame(() => {
+      // First render must not be immediately reset: doing so can invalidate
+      // the newly initialized challenge before the visitor interacts with it.
       renderCvRecaptcha();
-      if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
-        window.grecaptcha.reset(cvRecaptchaWidgetId);
-      }
     });
   });
 
   const closeCvDialog = () => cvDialog.close();
+
+  cvDialog.addEventListener("close", () => {
+    cvCaptchaToken = "";
+    if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
+      window.grecaptcha.reset(cvRecaptchaWidgetId);
+    }
+  });
   closeCvRequest?.addEventListener("click", closeCvDialog);
   cancelCvRequest?.addEventListener("click", closeCvDialog);
 
