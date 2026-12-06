@@ -1,4 +1,3 @@
-
 /* ==================== PANDUAN CEPAT ====================
    Fail ini ada 5 fungsi:
      1. Menu mobile  : buka dan tutup apabila butang menu ditekan
@@ -182,9 +181,12 @@ document.head.appendChild(recaptchaScript);
 
 if (cvDialog && openCvRequest && cvForm && cvSubmit) {
 
+  // Open dialog.
+  // PENTING: guna show() (bukan showModal()) supaya cabaran reCAPTCHA
+  // yang dilukis Google di luar dialog boleh dilihat dan diklik.
   openCvRequest.addEventListener("click", () => {
     setCvStatus("");
-    cvDialog.showModal();
+    cvDialog.show();
     requestAnimationFrame(renderCvRecaptcha);
   });
 
@@ -198,8 +200,11 @@ if (cvDialog && openCvRequest && cvForm && cvSubmit) {
   closeCvRequest?.addEventListener("click", closeCvDialog);
   cancelCvRequest?.addEventListener("click", closeCvDialog);
 
-  cvDialog.addEventListener("click", (event) => {
-    if (event.target === cvDialog) closeCvDialog();
+  // Dialog bukan modal tidak ditutup oleh Escape secara automatik
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && cvDialog.open) {
+      closeCvDialog();
+    }
   });
 
 
@@ -223,7 +228,7 @@ if (cvDialog && openCvRequest && cvForm && cvSubmit) {
     setCvBusy(true);
     setCvStatus("Submitting your request. Please wait...", "is-pending");
 
-    // Build form-encoded body (a "simple request", so no CORS preflight)
+    // Form-encoded body (simple request, tiada CORS preflight)
     const body = new URLSearchParams();
     new FormData(cvForm).forEach((value, key) => {
       if (typeof value === "string") body.append(key, value);
@@ -276,7 +281,7 @@ if (cvDialog && openCvRequest && cvForm && cvSubmit) {
     } finally {
       clearTimeout(timer);
       setCvBusy(false);
-      resetCvRecaptcha();   // token hanya sekali guna, sentiasa reset
+      resetCvRecaptcha();   // token hanya sekali guna
     }
   });
 }
