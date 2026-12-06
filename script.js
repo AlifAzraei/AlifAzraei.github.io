@@ -70,7 +70,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// CV request form
+// CV request form — standard Google reCAPTCHA v2 explicit rendering
 const cvDialog = document.querySelector("#cvRequestDialog");
 const openCvRequest = document.querySelector("#openCvRequest");
 const closeCvRequest = document.querySelector("#closeCvRequest");
@@ -83,12 +83,11 @@ const cvSubmit = document.querySelector("#submitCvRequest");
 const RECAPTCHA_SITE_KEY = "6LcO1UAuAAAAACVy2A7WbXWEpPsMHwh3Q1e9iwRi";
 let cvRecaptchaWidgetId = null;
 let recaptchaApiReady = false;
-let cvCaptchaToken = "";
 
-function setCvStatus(message, state = "is-error") {
+function setCvStatus(message, state = "") {
   if (!cvStatus) return;
   cvStatus.textContent = message;
-  cvStatus.className = "cv-form-status " + state;
+  cvStatus.className = "cv-form-status" + (state ? " " + state : "");
 }
 
 function renderCvRecaptcha() {
@@ -97,28 +96,17 @@ function renderCvRecaptcha() {
 
   cvRecaptchaWidgetId = window.grecaptcha.render(container, {
     sitekey: RECAPTCHA_SITE_KEY,
-    callback: function (token) {
-      cvCaptchaToken = token || "";
-      setCvStatus("", "");
-    },
-    "expired-callback": function () {
-      cvCaptchaToken = "";
-      setCvStatus("CAPTCHA expired. Please tick the checkbox again.");
-    },
-    "error-callback": function () {
-      cvCaptchaToken = "";
-      setCvStatus("CAPTCHA could not load. Please refresh the page and try again.");
-    }
+    theme: "light",
+    size: "normal"
   });
 }
 
 window.onRecaptchaLoadCallback = function () {
   recaptchaApiReady = true;
-  // Render only after the dialog is visible, not while it is hidden.
   if (cvDialog && cvDialog.open) renderCvRecaptcha();
 };
 
-// Load the Google API after defining the callback above.
+// Define callback first, then load Google's API.
 const recaptchaScript = document.createElement("script");
 recaptchaScript.src = "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoadCallback&render=explicit";
 recaptchaScript.async = true;
@@ -127,25 +115,20 @@ document.head.appendChild(recaptchaScript);
 
 if (cvDialog && openCvRequest && cvForm && cvFrame) {
   openCvRequest.addEventListener("click", () => {
-    cvStatus.textContent = "";
+    setCvStatus("");
     cvDialog.showModal();
-
-    // Give the browser a frame to display the dialog before rendering CAPTCHA.
-    requestAnimationFrame(() => {
-      // First render must not be immediately reset: doing so can invalidate
-      // the newly initialized challenge before the visitor interacts with it.
-      renderCvRecaptcha();
-    });
+    requestAnimationFrame(renderCvRecaptcha);
   });
 
   const closeCvDialog = () => cvDialog.close();
 
   cvDialog.addEventListener("close", () => {
-    cvCaptchaToken = "";
     if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
       window.grecaptcha.reset(cvRecaptchaWidgetId);
     }
+    setCvStatus("");
   });
+
   closeCvRequest?.addEventListener("click", closeCvDialog);
   cancelCvRequest?.addEventListener("click", closeCvDialog);
 
@@ -154,17 +137,18 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
   });
 
   cvForm.addEventListener("submit", (event) => {
-    // Prefer Google's solved-checkbox callback token, then query the API.
-    const captchaResponse =
-      cvCaptchaToken ||
-      (window.grecaptcha ? window.grecaptcha.getResponse() : "") ||
-      (window.grecaptcha && cvRecaptchaWidgetId !== null
-        ? window.grecaptcha.getResponse(cvRecaptchaWidgetId)
-        : "");
+    const token = window.grecaptcha && cvRecaptchaWidgetId !== null
+      ? window.grecaptcha.getResponse(cvRecaptchaWidgetId)
+      : "";
 
-    if (!captchaResponse) {
+    // Diagnostic only: never expose or log the CAPTCHA token itself.
+    console.info("[CV request] reCAPTCHA widget:", cvRecaptchaWidgetId,
+      "API ready:", recaptchaApiReady, "token present:", Boolean(token),
+      "token length:", token.length);
+
+    if (!token) {
       event.preventDefault();
-      setCvStatus("Please complete the CAPTCHA verification again.");
+      setCvStatus("Google has not supplied a valid CAPTCHA token. Please tick the checkbox again.");
       cvSubmit.disabled = false;
       cvSubmit.innerHTML = 'Send Request <span>→</span>';
       return;
@@ -177,7 +161,6 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
 
   window.addEventListener("message", (event) => {
     if (event.source !== cvFrame.contentWindow) return;
-
     const data = event.data;
     if (!data || data.type !== "CV_REQUEST_RESULT") return;
 
@@ -187,12 +170,10 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
     if (data.ok) {
       setCvStatus(data.message || "Your CV request was successful.", "is-success");
       cvForm.reset();
-      cvCaptchaToken = "";
       if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
         window.grecaptcha.reset(cvRecaptchaWidgetId);
       }
     } else {
-      cvCaptchaToken = "";
       setCvStatus(data.message || "We couldn't process your request. Please try again.");
       if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
         window.grecaptcha.reset(cvRecaptchaWidgetId);
