@@ -19,6 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
+  <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoadCallback&render=explicit" async defer></script>
 </head>
 <body>
   <!--
@@ -210,6 +211,7 @@
       <input id="cvCompany" name="company" type="text" maxlength="150" autocomplete="organization">
       <label for="cvPosition">Position <small>(optional)</small></label>
       <input id="cvPosition" name="position" type="text" maxlength="150">
+      <div class="cv-recaptcha-wrap"><div id="cvRecaptcha"></div></div>
       <div class="cv-honeypot" aria-hidden="true">
         <label for="cvWebsite">Leave this field empty</label>
         <input id="cvWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
