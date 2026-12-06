@@ -80,10 +80,52 @@ const cvFrame = document.querySelector("#cvRequestFrame");
 const cvStatus = document.querySelector("#cvFormStatus");
 const cvSubmit = document.querySelector("#submitCvRequest");
 
+const RECAPTCHA_SITE_KEY = "6LcO1UAuAAAAACVy2A7WbXWEpPsMHwh3Q1e9iwRi";
+let cvRecaptchaWidgetId = null;
+let recaptchaApiReady = false;
+
+function setCvStatus(message, state = "is-error") {
+  if (!cvStatus) return;
+  cvStatus.textContent = message;
+  cvStatus.className = "cv-form-status " + state;
+}
+
+function renderCvRecaptcha() {
+  const container = document.querySelector("#cvRecaptcha");
+  if (!recaptchaApiReady || !window.grecaptcha || !container || cvRecaptchaWidgetId !== null) return;
+
+  cvRecaptchaWidgetId = window.grecaptcha.render(container, {
+    sitekey: RECAPTCHA_SITE_KEY,
+    callback: function () {
+      setCvStatus("", "");
+    },
+    "expired-callback": function () {
+      setCvStatus("CAPTCHA expired. Please tick the checkbox again.");
+    },
+    "error-callback": function () {
+      setCvStatus("CAPTCHA could not load. Please refresh the page and try again.");
+    }
+  });
+}
+
+window.onRecaptchaLoadCallback = function () {
+  recaptchaApiReady = true;
+  // Render only after the dialog is visible, not while it is hidden.
+  if (cvDialog && cvDialog.open) renderCvRecaptcha();
+};
+
 if (cvDialog && openCvRequest && cvForm && cvFrame) {
   openCvRequest.addEventListener("click", () => {
     cvStatus.textContent = "";
     cvDialog.showModal();
+
+    // Give the browser a frame to display the dialog before rendering CAPTCHA.
+    requestAnimationFrame(() => {
+      renderCvRecaptcha();
+      if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
+        window.grecaptcha.reset(cvRecaptchaWidgetId);
+      }
+    });
   });
 
   const closeCvDialog = () => cvDialog.close();
@@ -95,21 +137,25 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
   });
 
   cvForm.addEventListener("submit", (event) => {
-    if (!window.grecaptcha || cvRecaptchaWidgetId === null ||
-        !window.grecaptcha.getResponse(cvRecaptchaWidgetId)) {
+    const captchaResponse =
+      window.grecaptcha && cvRecaptchaWidgetId !== null
+        ? window.grecaptcha.getResponse(cvRecaptchaWidgetId)
+        : "";
+
+    if (!captchaResponse) {
       event.preventDefault();
-      cvStatus.textContent = "Please complete the reCAPTCHA verification.";
-      cvStatus.className = "cv-form-status is-error";
+      setCvStatus("Please complete the CAPTCHA verification again.");
+      cvSubmit.disabled = false;
+      cvSubmit.innerHTML = 'Send Request <span>→</span>';
       return;
     }
+
     cvSubmit.disabled = true;
     cvSubmit.textContent = "Sending...";
-    cvStatus.textContent = "Submitting your request. Please wait...";
-    cvStatus.className = "cv-form-status is-pending";
+    setCvStatus("Submitting your request. Please wait...", "is-pending");
   });
 
   window.addEventListener("message", (event) => {
-    // Accept responses only from the iframe used by this form.
     if (event.source !== cvFrame.contentWindow) return;
 
     const data = event.data;
@@ -119,26 +165,16 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
     cvSubmit.innerHTML = 'Send Request <span>→</span>';
 
     if (data.ok) {
-      cvStatus.textContent = data.message || "Your CV request was successful.";
-      cvStatus.className = "cv-form-status is-success";
+      setCvStatus(data.message || "Your CV request was successful.", "is-success");
       cvForm.reset();
-      if (window.grecaptcha && cvRecaptchaWidgetId !== null) window.grecaptcha.reset(cvRecaptchaWidgetId);
+      if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
+        window.grecaptcha.reset(cvRecaptchaWidgetId);
+      }
     } else {
-      cvStatus.textContent = data.message || "We couldn't process your request. Please try again.";
-      cvStatus.className = "cv-form-status is-error";
-      if (window.grecaptcha && cvRecaptchaWidgetId !== null) window.grecaptcha.reset(cvRecaptchaWidgetId);
+      setCvStatus(data.message || "We couldn't process your request. Please try again.");
+      if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
+        window.grecaptcha.reset(cvRecaptchaWidgetId);
+      }
     }
   });
 }
-
-// Google reCAPTCHA v2 checkbox
-const RECAPTCHA_SITE_KEY = "6LcO1UAuAAAAACVy2A7WbXWEpPsMHwh3Q1e9iwRi";
-let cvRecaptchaWidgetId = null;
-
-window.onRecaptchaLoadCallback = function () {
-  const container = document.querySelector("#cvRecaptcha");
-  if (!container || !window.grecaptcha) return;
-  cvRecaptchaWidgetId = window.grecaptcha.render(container, {
-    sitekey: RECAPTCHA_SITE_KEY
-  });
-};
