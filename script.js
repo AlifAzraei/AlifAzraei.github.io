@@ -83,6 +83,7 @@ const cvSubmit = document.querySelector("#submitCvRequest");
 const RECAPTCHA_SITE_KEY = "6LcO1UAuAAAAACVy2A7WbXWEpPsMHwh3Q1e9iwRi";
 let cvRecaptchaWidgetId = null;
 let recaptchaApiReady = false;
+let cvCaptchaToken = "";
 
 function setCvStatus(message, state = "is-error") {
   if (!cvStatus) return;
@@ -96,13 +97,16 @@ function renderCvRecaptcha() {
 
   cvRecaptchaWidgetId = window.grecaptcha.render(container, {
     sitekey: RECAPTCHA_SITE_KEY,
-    callback: function () {
+    callback: function (token) {
+      cvCaptchaToken = token || "";
       setCvStatus("", "");
     },
     "expired-callback": function () {
+      cvCaptchaToken = "";
       setCvStatus("CAPTCHA expired. Please tick the checkbox again.");
     },
     "error-callback": function () {
+      cvCaptchaToken = "";
       setCvStatus("CAPTCHA could not load. Please refresh the page and try again.");
     }
   });
@@ -144,10 +148,13 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
   });
 
   cvForm.addEventListener("submit", (event) => {
+    // Prefer Google's solved-checkbox callback token, then query the API.
     const captchaResponse =
-      window.grecaptcha && cvRecaptchaWidgetId !== null
+      cvCaptchaToken ||
+      (window.grecaptcha ? window.grecaptcha.getResponse() : "") ||
+      (window.grecaptcha && cvRecaptchaWidgetId !== null
         ? window.grecaptcha.getResponse(cvRecaptchaWidgetId)
-        : "";
+        : "");
 
     if (!captchaResponse) {
       event.preventDefault();
@@ -174,10 +181,12 @@ if (cvDialog && openCvRequest && cvForm && cvFrame) {
     if (data.ok) {
       setCvStatus(data.message || "Your CV request was successful.", "is-success");
       cvForm.reset();
+      cvCaptchaToken = "";
       if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
         window.grecaptcha.reset(cvRecaptchaWidgetId);
       }
     } else {
+      cvCaptchaToken = "";
       setCvStatus(data.message || "We couldn't process your request. Please try again.");
       if (window.grecaptcha && cvRecaptchaWidgetId !== null) {
         window.grecaptcha.reset(cvRecaptchaWidgetId);
