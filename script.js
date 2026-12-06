@@ -114,6 +114,13 @@ window.onRecaptchaLoadCallback = function () {
   if (cvDialog && cvDialog.open) renderCvRecaptcha();
 };
 
+// Load the Google API after defining the callback above.
+const recaptchaScript = document.createElement("script");
+recaptchaScript.src = "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoadCallback&render=explicit";
+recaptchaScript.async = true;
+recaptchaScript.defer = true;
+document.head.appendChild(recaptchaScript);
+
 if (cvDialog && openCvRequest && cvForm && cvFrame) {
   openCvRequest.addEventListener("click", () => {
     cvStatus.textContent = "";
