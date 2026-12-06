@@ -80,7 +80,7 @@ const cvFrame = document.querySelector("#cvRequestFrame");
 const cvStatus = document.querySelector("#cvFormStatus");
 const cvSubmit = document.querySelector("#submitCvRequest");
 
-const RECAPTCHA_SITE_KEY = "6LcO1UAuAAAAACVy2A7WbXWEpPsMHwh3Q1e9iwRi";
+const RECAPTCHA_SITE_KEY = "6Lfe2UAuAAAAABBc0WBDaXOwyJ1MaERGpyd3E48-";
 let cvRecaptchaWidgetId = null;
 let recaptchaApiReady = false;
 
