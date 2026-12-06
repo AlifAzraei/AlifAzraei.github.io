@@ -72,9 +72,9 @@
           <p class="hero-description">Turning financial data into meaningful insights through finance operations, process improvement, and business intelligence.</p>
           <div class="hero-buttons">
             <a class="button button-primary" href="#projects"><span class="button-icon">▥</span> View My Projects <span>→</span></a>
-            <a class="button button-outline" href="assets/AlifAzraei_CV.pdf" download="AlifAzraei_CV.pdf">
-              <span class="download-icon" aria-hidden="true">↓</span> Download CV
-            </a>
+            <button class="button button-outline" id="openCvRequest" type="button">
+              <span class="download-icon" aria-hidden="true">✉</span> Request My CV
+            </button>
       </div>
         </div>
 <div class="hero-visual">
@@ -190,5 +190,39 @@
 
   <!-- ===== 9. FOOTER ===== -->
   <footer class="footer"><div class="container footer-inner"><a class="brand" href="#home">Muhammad Alif Azraei<span>.</span></a><p>Finance &amp; Accounting Operations · Portfolio</p><span>© <span id="year"></span> Muhammad Alif Azraei</span></div></footer>
+
+  <!-- CV request form -->
+  <dialog class="cv-dialog" id="cvRequestDialog" aria-labelledby="cvDialogTitle">
+    <div class="cv-dialog-header">
+      <div>
+        <p class="eyebrow">CV ACCESS</p>
+        <h2 id="cvDialogTitle">Request My CV</h2>
+        <p>Complete the form and I’ll email you a PDF copy.</p>
+      </div>
+      <button class="cv-close" id="closeCvRequest" type="button" aria-label="Close form">×</button>
+    </div>
+    <form id="cvRequestForm" action="https://script.google.com/macros/s/AKfycbzENjeI7PXtlRvjTj4PSquMUwmrhJNasV5Klt9ny2pPtcsg9lLKvCfV3tO2njS2j0lBfg/exec" method="POST" target="cvRequestFrame">
+      <label for="cvFullName">Full name <span>*</span></label>
+      <input id="cvFullName" name="fullName" type="text" maxlength="100" autocomplete="name" required>
+      <label for="cvEmail">Email address <span>*</span></label>
+      <input id="cvEmail" name="email" type="email" maxlength="254" autocomplete="email" required>
+      <label for="cvCompany">Company <small>(optional)</small></label>
+      <input id="cvCompany" name="company" type="text" maxlength="150" autocomplete="organization">
+      <label for="cvPosition">Position <small>(optional)</small></label>
+      <input id="cvPosition" name="position" type="text" maxlength="150">
+      <div class="cv-honeypot" aria-hidden="true">
+        <label for="cvWebsite">Leave this field empty</label>
+        <input id="cvWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <p class="cv-privacy">Your details will only be used to process this CV request.</p>
+      <div class="cv-form-actions">
+        <button class="cv-cancel" id="cancelCvRequest" type="button">Cancel</button>
+        <button class="button button-primary" id="submitCvRequest" type="submit">Send Request <span>→</span></button>
+      </div>
+      <p class="cv-form-status" id="cvFormStatus" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <iframe name="cvRequestFrame" id="cvRequestFrame" title="CV request response" class="cv-response-frame"></iframe>
+
 </body>
 </html>
