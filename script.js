@@ -69,3 +69,55 @@ document.addEventListener("keydown", (e) => {
     menuToggle.focus();
   }
 });
+
+// CV request form
+const cvDialog = document.querySelector("#cvRequestDialog");
+const openCvRequest = document.querySelector("#openCvRequest");
+const closeCvRequest = document.querySelector("#closeCvRequest");
+const cancelCvRequest = document.querySelector("#cancelCvRequest");
+const cvForm = document.querySelector("#cvRequestForm");
+const cvFrame = document.querySelector("#cvRequestFrame");
+const cvStatus = document.querySelector("#cvFormStatus");
+const cvSubmit = document.querySelector("#submitCvRequest");
+
+if (cvDialog && openCvRequest && cvForm && cvFrame) {
+  openCvRequest.addEventListener("click", () => {
+    cvStatus.textContent = "";
+    cvDialog.showModal();
+  });
+
+  const closeCvDialog = () => cvDialog.close();
+  closeCvRequest?.addEventListener("click", closeCvDialog);
+  cancelCvRequest?.addEventListener("click", closeCvDialog);
+
+  cvDialog.addEventListener("click", (event) => {
+    if (event.target === cvDialog) closeCvDialog();
+  });
+
+  cvForm.addEventListener("submit", () => {
+    cvSubmit.disabled = true;
+    cvSubmit.textContent = "Sending...";
+    cvStatus.textContent = "Submitting your request. Please wait...";
+    cvStatus.className = "cv-form-status is-pending";
+  });
+
+  window.addEventListener("message", (event) => {
+    // Accept responses only from the iframe used by this form.
+    if (event.source !== cvFrame.contentWindow) return;
+
+    const data = event.data;
+    if (!data || data.type !== "CV_REQUEST_RESULT") return;
+
+    cvSubmit.disabled = false;
+    cvSubmit.innerHTML = 'Send Request <span>→</span>';
+
+    if (data.ok) {
+      cvStatus.textContent = data.message || "Your CV request was successful.";
+      cvStatus.className = "cv-form-status is-success";
+      cvForm.reset();
+    } else {
+      cvStatus.textContent = data.message || "We couldn't process your request. Please try again.";
+      cvStatus.className = "cv-form-status is-error";
+    }
+  });
+}
